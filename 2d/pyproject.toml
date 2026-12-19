@@ -1,3 +1,4 @@
 [tool.basedpyright]
 venvPath = "."
 venv = ".venv"
+typeCheckingMode = "off"

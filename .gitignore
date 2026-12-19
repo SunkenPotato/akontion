@@ -1,0 +1,4 @@
+**/__pycache__
+**/.venv
+**/*.npz
+2d/labels_explained.md
