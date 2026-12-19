@@ -1,11 +1,16 @@
+import sys
+
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 from torch import nn
 
 import constants
 import gendata
+from labels import labels
 from model import Model, Standardizer
-import matplotlib.pyplot as plt
+
+plotkind = sys.argv[1] if len(sys.argv) > 1 else None
 
 ptest_start = int(gendata.SAMPLES * 0.9)
 ptest_end = gendata.SAMPLES
@@ -63,21 +68,64 @@ p95 = np.percentile(km_err, 95)
 print(f"Median error: {km_median_err:.4f}km")
 print(f"Error P95: {p95}; Maximum: {km_max_err:.4f}km")
 
-fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(10, 4))
 
-axs[0].plot([0, np.max(y_km)], [0, np.max(y_km)], c='green')
-axs[0].scatter(y_km, y_hat_km, s=5)
-axs[0].set_title(f"True vs. predicted values, median error: {km_median_err:.2f}km")
-axs[0].set_xlabel("True (integral, km)")
-axs[0].set_ylabel("Predicted (km)")
-axs[0].grid(True)
+def default():
+    _fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(10, 4))
+    axs[0].plot([0, np.max(y_km)], [0, np.max(y_km)], c='green')
+    axs[0].scatter(y_km, y_hat_km, s=5)
+    axs[0].set_title(f"True vs. predicted values, median error: {km_median_err:.2f}km")
+    axs[0].set_xlabel("True (integral, km)")
+    axs[0].set_ylabel("Predicted (km)")
+    axs[0].grid(True)
 
-axs[1].scatter(frequency / muf, p_err, s=5)
-axs[1].set_title("Error approaching MUF")
-axs[1].set_xlabel(r"$f / f_{MUF}$")
-axs[1].set_ylabel("Error, in %")
-axs[1].set_yscale('log')
-axs[1].grid(True)
+    axs[1].scatter(frequency / muf, p_err, s=5)
+    axs[1].set_title("Error approaching MUF")
+    axs[1].set_xlabel(r"$f / f_{MUF}$")
+    axs[1].set_ylabel("Error, in %")
+    axs[1].set_yscale('log')
+    axs[1].grid(True)
 
+def discrete_frequency_error_plots():
+    freq = [5, 10, 15, 25]
+    step = 0.5
+
+    _fig, axs = plt.subplots(nrows=2, ncols=2, figsize=(10, 4), sharex=True, sharey=True)
+
+    def plot(frequency, plot):
+        points = 1601
+        f = np.full(shape=(points,), fill_value=frequency * 1e6)
+        e = np.linspace(5, 85, points)
+        e_rad = np.radians(e)
+        _, _, _, t = labels(e_rad, f)
+        y_hat_km = np.exp(
+            yrstd.revert(
+                model(
+                    torch.from_numpy(xstd.norm(np.stack([e_rad, f], axis=1))).float()
+                )[0].numpy())
+        ) * 2.0 / np.tan(e_rad)
+
+        y_km = np.exp(t) * 2.0 / np.tan(e_rad)
+        error = np.abs(y_hat_km - y_km) / y_km
+
+        plot.scatter(e, error, s=5)
+        plot.set_title(f"Elevation vs. error (f={frequency}MHz)")
+        plot.set_xlabel("Elevation (deg.)")
+        plot.set_ylabel("Error, in %")
+        plot.set_yscale('log')
+        plot.grid(True)
+
+    with torch.no_grad():
+        model.eval()
+        for i, freq in enumerate(freq):
+            plot(freq, axs.flat[i])
+
+
+if plotkind == 'default':
+    default()
+elif plotkind == 'df_plot':
+    discrete_frequency_error_plots()
+else:
+    print("WARNING: no recognized plot kind / batch specified, using default...")
+    default()
 
 plt.show()
