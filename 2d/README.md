@@ -8,7 +8,8 @@ In the current folder, you will find a version of the neural network built to fu
 
 ## Usage
 
->[!NOTE] A python virtual environment is required.
+>[!NOTE] 
+> A python virtual environment is required.
 
 To train the model, you must first generate training data using `gendata.py`. This will save training data to `data.npz`.
 After this, you will need to actually train the model if a `model.pt` file is not present. You can do this with 
